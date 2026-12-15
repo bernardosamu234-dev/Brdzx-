@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NO COIN RUN 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071522;color:#fff;font-family:Arial,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block}
+#top{position:fixed;top:12px;left:0;right:0;display:flex;justify-content:center;gap:9px;pointer-events:none;z-index:2}
+.pill{background:#071522cc;border:1px solid #ffffff35;border-radius:13px;padding:8px 13px;text-align:center;min-width:86px;backdrop-filter:blur(5px);font-size:11px;color:#cfe4f4}
+.pill b{display:block;color:#ffd43b;font-size:20px;margin-top:3px}
+#brand{position:fixed;top:76px;left:0;right:0;text-align:center;font-weight:1000;font-size:clamp(22px,5vw,34px);letter-spacing:2px;color:#ffd43b;text-shadow:0 3px 0 #8b4b00;pointer-events:none}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#06132177,#061321bb);z-index:4;padding:20px}
+.card{width:min(92vw,390px);border:1px solid #ffffff38;background:#0b2034ee;border-radius:22px;padding:25px 20px;text-align:center;box-shadow:0 18px 60px #0008}
+h1{margin:0 0 8px;color:#ffd43b;font-size:30px}p{color:#d2e2ef;line-height:1.45;font-size:14px}
+button{border:0;border-radius:14px;padding:14px 22px;font-size:17px;font-weight:900;background:#ffd43b;color:#182435;cursor:pointer}
+#hint{position:fixed;bottom:102px;left:0;right:0;text-align:center;color:#fff;background:#07152280;padding:7px;font-size:12px;pointer-events:none}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;z-index:3;pointer-events:none}
+.pad{display:flex;gap:8px;pointer-events:auto}
+.ctrl{width:58px;height:54px;border-radius:15px;background:#09233acc;color:white;border:1px solid #ffffff55;font-size:22px;padding:0;touch-action:none}
+#jump{background:#ffd43b;color:#172438;width:76px}
+#result{font-size:14px;color:#ffdf6b;font-weight:bold}
+#foot{position:fixed;bottom:4px;left:0;right:0;text-align:center;font-size:10px;color:#ffffff90;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="top"><div class="pill">TEMPO<b id="time">0.0s</b></div><div class="pill">MOEDAS<b id="coins">0</b></div><div class="pill">RECORDE<b id="best">0.0s</b></div></div>
+<div id="brand">NO COIN RUN 3D</div>
+<div id="hint">← → trocar de pista • ↑ pular • ↓ deslizar</div>
+<div id="controls">
+ <div class="pad"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+ <div class="pad"><button class="ctrl" id="slide">↓</button><button class="ctrl" id="jump">↑</button></div>
+</div>
+<div id="overlay"><div class="card"><h1>NO COIN RUN 3D</h1><p>Corra pelos trilhos, desvie dos trens e obstáculos e tente sobreviver sem pegar nenhuma moeda!</p><p>Deslize na tela ou use as setas. Pule e abaixe para escapar.</p><button id="play">JOGAR</button><p style="font-size:11px;color:#9db4c8">Protótipo 3D • ranking salvo neste aparelho</p></div></div>
+<div id="foot">Jogo original inspirado em endless runners</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x83c9ec);scene.fog=new THREE.Fog(0x83c9ec,35,145);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);camera.position.set(0,5.4,10.5);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf8ff,0x526276,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-5,12,8);sun.castShadow=true;scene.add(sun);
+const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
+const grass=mat(0x3c9b63),ground=mat(0x343e49),rail=mat(0x9caab5,.35),wood=mat(0x65452f),yellow=mat(0xffd12e,.35),red=mat(0xe94f45),blue=mat(0x1886c7),dark=mat(0x172a3d),skin=mat(0xd99a6c),white=mat(0xe9f2f7);
+function box(parent,x,y,z,w,h,d,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+box(scene,0,-.38,-55,80,.5,160,grass);
+box(scene,0,-.12,-55,9,.25,160,ground);
+for(let x of [-3.15,-.0,3.15]){box(scene,x,-.06,-55,.12,.15,160,rail);box(scene,x+.18,-.13,-55,.12,.12,160,rail)}
+// sleepers
+const sleepers=[];for(let i=0;i<35;i++)sleepers.push(box(scene,0,-.17,-i*4,8,.18,1.05,wood));
+// city blocks
+for(let side of [-1,1])for(let i=0;i<22;i++){let z=-i*7-8,w=2+Math.random()*3,h=5+Math.random()*13;let b=box(scene,side*(7+Math.random()*4),h/2-.3,z,w,h,3+Math.random()*3,mat([0x9baebd,0x70899d,0x536d80,0xc1a77f][i%4]));}
+const player=new THREE.Group();scene.add(player);
+box(player,0,1.12,0,.78,.95,.42,blue);let head=new THREE.Mesh(new THREE.SphereGeometry(.3,18,14),skin);head.position.y=1.83;head.castShadow=true;player.add(head);
+box(player,-.22,.48,0,.22,.55,.25,dark);box(player,.22,.48,0,.22,.55,.25,dark);
+box(player,-.5,1.15,0,.22,.72,.22,skin);box(player,.5,1.15,0,.22,.72,.22,skin);
+box(player,0,1.47,-.03,.82,.16,.48,yellow); // backpack detail
+player.position.set(0,0,3);
+const laneX=[-3,0,3];let lane=1,objects=[],running=false,ended=false,elapsed=0,coins=0,last=0,spawn=0,worldSpeed=19,jumpY=0,jumpV=0,slideTime=0;
+const ui={time:document.querySelector('#time'),coins:document.querySelector('#coins'),best:document.querySelector('#best'),overlay:document.querySelector('#overlay'),play:document.querySelector('#play')};
+let best=Number(localStorage.getItem('ncr3best')||0);ui.best.textContent=best.toFixed(1)+'s';
+function makeCoin(x,z){let g=new THREE.Group();let ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.14,10,22),yellow);ring.rotation.y=Math.PI/2;g.add(ring);g.position.set(x,1.25,z);g.userData={type:'coin'};scene.add(g);objects.push(g)}
+function makeObstacle(x,z,type){
+ let g=new THREE.Group();g.position.set(x,0,z);g.userData={type};
+ if(type==='train'){
+  box(g,0,1.7,0,2.5,3.4,5.8,blue);box(g,0,2.8,2.94,1.8,.65,.08,white);for(let k of [-.75,.75])box(g,k,1.6,2.96,.55,.75,.08,dark);
+  box(g,0,.22,0,2.6,.4,5.9,dark);
+ }else if(type==='barrier'){
+  box(g,0,.85,0,2.4,.22,.35,red);box(g,-.9,.43,0,.18,.9,.22,white);box(g,.9,.43,0,.18,.9,.22,white);
+ }else{
+  box(g,0,.55,0,2.1,1.1,1.1,yellow);box(g,0,1.17,0,2.1,.12,1.1,red);
+ }
+ scene.add(g);objects.push(g)
+}
+function spawnWave(){
+ let lanePick=Math.floor(Math.random()*3),z=-92;
+ let r=Math.random();
+ if(r<.38){makeObstacle(laneX[lanePick],z,'train')}
+ else if(r<.68){makeObstacle(laneX[lanePick],z,'barrier')}
+ else {makeObstacle(laneX[lanePick],z,'block')}
+ // Coins are intentionally placed in lanes as hazards for No Coin.
+ if(Math.random()<.82){let cl=(lanePick+1+Math.floor(Math.random()*2))%3;for(let j=0;j<3;j++)makeCoin(laneX[cl],z-4-j*2.4)}
+}
+function move(d){if(!running)return;lane=Math.max(0,Math.min(2,lane+d))}
+function jump(){if(running&&jumpY<.03&&slideTime<=0)jumpV=9.4}
+function slide(){if(running&&jumpY<.1)slideTime=.75}
+function end(reason){
+ running=false;ended=true;if(elapsed>best){best=elapsed;localStorage.setItem('ncr3best',best);ui.best.textContent=best.toFixed(1)+'s'}
+ ui.overlay.style.display='flex';ui.overlay.querySelector('h1').textContent='FIM DE JOGO';
+ ui.overlay.querySelector('p').textContent=reason==='coin'?'Você pegou uma moeda! No Coin encerrado.':'Você bateu! Tente novamente e supere seu tempo.';
+ ui.overlay.querySelectorAll('p')[1].textContent='Seu tempo: '+elapsed.toFixed(1)+' segundos';
+ ui.play.textContent='JOGAR DE NOVO';
+}
+function start(){for(let o of objects)scene.remove(o);objects=[];lane=1;elapsed=0;coins=0;spawn=0;worldSpeed=19;jumpY=0;jumpV=0;slideTime=0;player.position.set(0,0,3);ui.overlay.style.display='none';ui.overlay.querySelector('h1').textContent='NO COIN RUN 3D';running=true;ended=false;last=performance.now();requestAnimationFrame(loop)}
+function loop(t){if(!running)return;let dt=Math.min((t-last)/1000,.04);last=t;elapsed+=dt;worldSpeed=19+Math.min(elapsed*.32,10);spawn+=dt;if(spawn>1.05){spawn=0;spawnWave()}
+ // move environment toward player
+ for(let s of sleepers){s.position.z+=worldSpeed*dt;if(s.position.z>8)s.position.z-=140}
+ for(let o of objects){o.position.z+=worldSpeed*dt;if(o.userData.type==='coin')o.rotation.z+=dt*2.5}
+ objects=objects.filter(o=>{if(o.position.z>12){scene.remove(o);return false}return true});
+ // player movement and jump/slide
+ player.position.x+=(laneX[lane]-player.position.x)*Math.min(1,dt*13);
+ if(jumpV!==0||jumpY>0){jumpY+=jumpV*dt;jumpV-=23*dt;if(jumpY<=0){jumpY=0;jumpV=0}}
+ if(slideTime>0)slideTime-=dt;
+ player.position.y=jumpY;
+ player.scale.y=slideTime>0?.58:1;
+ // collisions when obstacle reaches player z
+ for(let o of objects){if(o.userData.hit)continue;let close=Math.abs(o.position.z-3)<1.55&&Math.abs(o.position.x-player.position.x)<1.35;
+ if(close){o.userData.hit=true;if(o.userData.type==='coin'){coins++;ui.coins.textContent=coins;end('coin');return}
+ if(o.userData.type==='train'||(o.userData.type==='barrier'&&jumpY<.95)||(o.userData.type==='block'&&slideTime<=0&&jumpY<.4)){end('crash');return}
+ }}
+ ui.time.textContent=elapsed.toFixed(1)+'s';
+ // camera smooth follow and slight bob
+ camera.position.x+=(player.position.x*.28-camera.position.x)*dt*3;camera.lookAt(player.position.x*.22,1.35,-7);
+ renderer.render(scene,camera);requestAnimationFrame(loop)}
+function idle(){renderer.render(scene,camera);if(!running)requestAnimationFrame(idle)}idle();
+document.querySelector('#left').onclick=()=>move(-1);document.querySelector('#right').onclick=()=>move(1);document.querySelector('#jump').onclick=jump;document.querySelector('#slide').onclick=slide;ui.play.onclick=start;
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move(-1);if(e.key==='ArrowRight'||e.key==='d')move(1);if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')jump();if(e.key==='ArrowDown'||e.key==='s')slide();if(e.key==='Enter'&&!running)start()});
+let sx=0,sy=0;renderer.domElement.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+renderer.domElement.addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy<0)jump();else slide()},{passive:true});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
